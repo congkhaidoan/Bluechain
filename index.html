@@ -89,17 +89,6 @@ button:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 .demo .par .grp-body .sub-label{color:#8E8E93}
 .demo [hidden]{display:none!important}
 .demo .reset{background:#1F1F23}
-.demo .fbar{position:sticky;top:-4px;z-index:3;background:#121214;padding:8px 0 10px;margin:6px 0 2px}
-.demo .fbar-card{background:#1C1C1E;border:1px solid #2C2C2E;border-radius:14px;padding:12px}
-.demo .fbar-top{font-size:12px;line-height:16px;color:#8E8E93;font-weight:600}
-.demo .fbar-step{font-size:14px;line-height:20px;color:#fff;margin:4px 0 10px}
-.demo .fbar-step b{display:block;font-size:12px;color:#5C9DFF;font-weight:600}
-.demo .fbar-btns{display:flex;gap:8px}
-.demo .fbar-btns button{border-radius:999px;font-weight:600;text-align:center;padding:9px 14px}
-.demo .fbar-btns .fprev{flex:none;width:40px;padding:0;display:grid;place-items:center;background:#2C2C2E;color:#fff}
-.demo .fbar-btns .fprev svg{width:18px;height:18px}
-.demo .fbar-btns .fnext{flex:1;background:var(--brand);color:#fff}
-.demo .fbar-btns .fnext.alt{flex:1;background:#2C2C2E}
 .demo .sec-label{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8E8E93;margin:16px 4px 0}
 .demo .sec-label+.acc{margin-top:8px}
 .demo .flow{background:#1C1C1E;border:1px solid #2C2C2E}
@@ -2870,13 +2859,6 @@ function renderDemo(){
       <button data-demo="qk" data-val="2">Còn 2 việc</button>`}
   ];
   const byId=Object.fromEntries(groups.map(g=>[g.id,g]));
-  /* thanh Bước tiếp */
-  const F=demoFlow&&flowOf(demoFlow.f);
-  const bar=F?`<div class="fbar-card"><p class="fbar-top">Luồng ${F.n}: ${F.title}</p>
-      <p class="fbar-step"><b>Bước ${demoFlow.i+1}/${F.steps.length}</b> ${F.steps[demoFlow.i].t}</p>
-      <div class="fbar-btns"><button class="fprev" data-demo="fstep" data-val="-1" ${demoFlow.i===0?'disabled':''} aria-label="Bước trước">${ICON.back}</button>
-      ${demoFlow.i<F.steps.length-1?`<button class="fnext" data-demo="fstep" data-val="1">Bước tiếp</button>`:`<button class="fnext" data-demo="fstart" data-val="${F.id==='f1'?'f2':'f1'}">Sang luồng ${F.n===1?2:1}</button>`}</div></div>`
-    :`<div class="fbar-card"><p class="fbar-top">Đang xem chức năng phụ</p><div class="fbar-btns"><button class="fnext" data-demo="fstart" data-val="f1">Bắt đầu luồng 1</button><button class="fnext alt" data-demo="fstart" data-val="f2">Luồng 2</button></div></div>`;
   const flows=FLOWS.map(Fl=>{
     const open=demoPar===Fl.id, here=demoFlow&&demoFlow.f===Fl.id, bo=open&&demoKid===Fl.id+'br';
     return `<section class="par flow${open?' open':''}">
@@ -2898,7 +2880,6 @@ function renderDemo(){
       <div class="par-body"><div class="par-in">${inner}</div></div></section>`;}).join('');
   $demo.innerHTML=`
     <h1>BlueChain demo</h1>
-    <div class="fbar">${bar}</div>
     <input class="dsearch" type="search" placeholder="Tìm màn hoặc trạng thái..." aria-label="Tìm trong menu demo" value="${esc(demoQ)}" autocomplete="off">
     <p class="sec-label">Luồng chính</p>
     <div class="acc">${flows}</div>
