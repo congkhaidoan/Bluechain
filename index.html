@@ -971,8 +971,6 @@ const HS={
   night:{cls:'t-night',title:'Sắp hết ngày rồi',top:'Còn 1 giờ 20 phút để giữ chuỗi',face:'angry'},
   makeup:{cls:'',title:'Hôm nay của bạn',top:'Liên tục hành động trong',face:'main',
     extra:`<div class="hs-msg warn"><span class="i">${WARN_I}</span><div><b>Có lẽ hôm qua bạn bận quá</b><p>Hôm qua, bạn đã quên “Có bằng lái ô tô trong năm nay” rồi, hôm nay check-in bù lại để giữ chuỗi nhá.</p><button class="btn tertiary sm" data-act="toast" data-msg="Check-in bù: màn chọn ngày bù chưa nằm trong bản demo này.">Check-in bù</button></div></div>`},
-  nomakeup:{cls:'',title:'Hôm nay của bạn',top:'Liên tục hành động trong',face:'main',
-    extra:`<div class="hs-msg warn"><span class="i">${WARN_I}</span><div><b>Tuần này hết lượt check-in bù</b><p>Bạn đã bù 2 lần trong tuần. Chuỗi Bằng lái bắt đầu lại, điểm uy tín không bị trừ.</p></div></div>`},
   broken:{cls:'t-broken',title:'Bắt đầu lại nào',top:'Chuỗi trước dừng ở 12 ngày',face:'worried',dk:1,showStreak:12},
   paused:{cls:'t-paused',title:'Bạn đang tạm nghỉ',top:'Tạm dừng',num:3,unit:'ngày',face:'sleep',cardL:'Tạm dừng đến 22/11',cardTitle:'Giao tiếp tiếng Anh',btn:'resume',noBadge:1},
   back7:{cls:'t-back',title:'Mừng bạn quay lại!',top:'Lâu rồi không gặp',num:9,unit:'ngày',face:'oh',cardL:'Bắt đầu nhẹ nhàng'},
@@ -1406,11 +1404,11 @@ function renderRecap({i}){
 function renderReview2({goalId}){
   const g=goalById(goalId), rv=S.rv;
   const opts=[['duration','Đổi thời hạn'],isPaused(g)?['resume','Tiếp tục mục tiêu']:['pause','Tạm dừng']];
-  if(g.day>=14) opts.push(['change','Đổi hoặc kết thúc mục tiêu']);
+  if(g.day>=18) opts.push(['change','Đổi hoặc kết thúc mục tiêu']);
   opts.push(['delete','Xoá mục tiêu']);
   return `${statusBar()}${backNav()}<h1 class="title-h">Bạn muốn điều chỉnh?</h1><p class="sub-h">${g.title}</p>
     <div class="radios" role="radiogroup">${opts.map(([k,l])=>`<button class="radio" role="radio" aria-checked="${rv.choice===k}" data-act="rv-pick" data-k="${k}">${l}</button>`).join('')}</div>
-    ${g.day<14?`<p class="private" style="justify-content:flex-start">Đổi hoặc kết thúc mục tiêu mở sau 14 ngày thử.</p>`:''}
+    ${g.day<18?`<p class="private" style="justify-content:flex-start">Đổi hoặc kết thúc mục tiêu mở sau 18 ngày thử.</p>`:''}
     <div style="flex:1"></div>
     <div class="footer"><button class="btn primary lg" data-act="rv-next" ${rv.choice?'':'disabled'}>Tiếp tục</button></div>`;
 }
@@ -1438,7 +1436,7 @@ function renderChange({goalId,step}){
   const radios=(key,list)=>`<div class="radios" role="radiogroup">${list.map(([k,l])=>`<button class="radio" role="radio" aria-checked="${rv[key]===k}" data-act="ch-pick" data-key="${key}" data-k="${k}">${l}</button>`).join('')}</div>`;
   const head=t=>`${statusBar()}${backNav()}<h1 class="title-h">${t}</h1><p class="sub-h">${g.title}</p>`;
   const foot=(main,dis,second='')=>`<div style="flex:1"></div><div class="footer"><button class="btn primary lg" data-act="ch-next" ${dis?'disabled':''}>${main}</button>${second}</div>`;
-  if(step===0) return head('Chưa đổi được mục tiêu')+`<div class="info-box"><p>Còn ${14-g.day} ngày nữa</p><p>Mục tiêu đổi được sau 14 ngày thử, hoặc khi đã bỏ quá 21 ngày.</p></div>
+  if(step===0) return head('Chưa đổi được mục tiêu')+`<div class="info-box"><p>Còn ${18-g.day} ngày nữa</p><p>Mục tiêu đổi được sau 18 ngày thử, hoặc khi đã bỏ quá 21 ngày.</p></div>
       <p class="sub-h" style="padding-top:20px">Bạn có thể thử cách khác</p>${radios('alt',[['schedule','Đổi lịch'],['pause','Tạm dừng có hạn']])}
       ${foot('Tiếp tục',!rv.alt,'<button class="btn secondary lg" data-act="ch-keep">Giữ mục tiêu</button>')}`;
   if(step===1) return head('Vì sao bạn muốn đổi?')+`${g.reason?`<div class="info-box"><p>Lý do bạn đã viết</p><p>${g.reason}</p></div>`:''}
@@ -2594,7 +2592,7 @@ $screen.addEventListener('click',e=>{
     case 'pause-pick': S.rv.pause=Number(t.dataset.n); refresh(); break;
     case 'pause-save': { const g=goalById(p.goalId); g.pausedUntil=dm(addDays(S.rv.pause??7)); delete S.checked[g.id];
       finishReview(`Đã tạm dừng ${g.short} đến ${g.pausedUntil}.`); break; }
-    case 'change': { const g=goalById(t.dataset.goal); S.rv={goalId:g.id,ret:stack.length}; push('change',{goalId:g.id,step:g.day>=14?1:0}); break; }
+    case 'change': { const g=goalById(t.dataset.goal); S.rv={goalId:g.id,ret:stack.length}; push('change',{goalId:g.id,step:g.day>=18?1:0}); break; }
     case 'ch-pick': S.rv[t.dataset.key]=t.dataset.k; refresh(); break;
     case 'ch-keep': finishReview('Giữ mục tiêu, tiếp tục nhé!'); break;
     case 'ch-still': push('change',{goalId:p.goalId,step:3}); break;
@@ -2784,7 +2782,7 @@ function renderDemo(){
       ${MS.map((m,i)=>`<button data-demo="sc" data-val="m${i}">Đã ký, ${i===0?'Ngày 1':i===4?'Hoàn thành':m.p+'%'}</button>`).join('')}
       <p class="sub-label">Review</p>
       ${opt('Bằng lái đang tạm dừng','pausedrive',0,isPaused(goalById('drive')||{}))}
-      <button data-demo="change0">Đổi mục tiêu khi chưa đủ 14 ngày</button>`
+      <button data-demo="change0">Đổi mục tiêu khi chưa đủ 18 ngày</button>`
   };
   const groups=[
     {id:'authup',title:'Đăng ký (email mới)',items:`
@@ -2823,7 +2821,6 @@ function renderDemo(){
       <button data-demo="hm" data-val="3">Xong hết (3/3)</button>`},
     {id:'hs2',title:'Trạng thái đặc biệt',items:`
       ${opt('Nhắc check-in bù','hs','makeup',S.hs==='makeup')}
-      ${opt('Hết lượt check-in bù','hs','nomakeup',S.hs==='nomakeup')}
       ${opt('Chuỗi bị gãy','hs','broken',S.hs==='broken')}
       ${opt('Đang tạm dừng','hs','paused',S.hs==='paused')}
       ${opt('Quay lại sau 7 ngày','hs','back7',S.hs==='back7')}
