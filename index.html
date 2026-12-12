@@ -224,6 +224,15 @@ button:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 .hs-msg b{display:block;font-size:16px;line-height:22px;font-weight:600}
 .hs-msg p{font-size:14px;line-height:20px;margin:2px 0 0}
 .hs-msg .btn{margin-top:10px}
+/* Improve UI 12/12: lý do lọc, gợi ý con số, tiến độ thiết lập, sheet đổi loại */
+.check-row .why{font-size:14px;line-height:20px;color:var(--ink-light);font-weight:400}
+.sugg{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.sugg .chip{flex:none;padding:0 14px}
+.setup-prog{display:flex;align-items:center;gap:12px;padding:16px 20px 0;font-size:14px;line-height:20px;font-weight:600}
+.setup-prog .bar{flex:1;height:8px;border-radius:999px;background:var(--line);overflow:hidden;display:block}.setup-prog .bar i{display:block;height:100%;background:var(--ink);border-radius:999px}
+.setup-msg{margin:16px 20px 0}
+button.type-badge{border:0;display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.sheet-foot{display:flex;gap:12px;margin-top:16px}.sheet-foot .btn{flex:1}
+.row-card .ok{flex:none;display:flex}
 .btn.btn-sec-blue{background:#DCE8FF;color:var(--accent);width:100%;height:40px}
 .lock-view{background:linear-gradient(#D6E4FF,#fff 75%)}
 .lock-date{text-align:center;font-size:16px;line-height:22px;font-weight:600;margin-top:44px}
@@ -1036,6 +1045,7 @@ function renderLock({kind,voice}){
 function renderHome(){
   if(S.hs==='offline') return renderHomeOffline();
   if(S.hs&&HS[S.hs]) return renderHomeState();
+  if(S.pendingCg) return renderHomePending();
   const all=remaining().length===0;
   return page(`
     <div class="body">
@@ -1459,11 +1469,22 @@ function face(kind,s=56){
   return `<svg width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true" style="flex:none"><circle cx="24" cy="24" r="24" fill="#FF9900"/><circle cx="18" cy="21" r="2.4" fill="#0A0D24"/><circle cx="30" cy="21" r="2.4" fill="#0A0D24"/>${mouth}</svg>`;
 }
 const askHead=(t,sub,kind='ask')=>`<div class="ask">${face(kind)}<div class="bub"><h2>${t}</h2>${sub?`<p>${sub}</p>`:''}</div></div>`;
-const goalHead=(title)=>{const t=S.cg.types[title];return `<div class="cg-goal">${t?`<span class="type-badge type-${t}">${t}</span>`:''}<p>${esc(title)}</p></div>`;};
+const goalHead=(title,edit)=>{const t=S.cg.types[title];return `<div class="cg-goal">${t?(edit?`<button class="type-badge type-${t}" data-act="cg-type-sheet" aria-label="Đổi loại, đang là ${tl(t)}">${svg(14,14,'<path d="M2 12l.6-2.8L9.8 2l2.2 2.2-7.2 7.2L2 12Z" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linejoin="round"/>')} ${tl(t)}</button>`:`<span class="type-badge type-${t}">${tl(t)}</span>`):''}<p>${esc(title)}</p></div>`;};
 const cgFoot=(label,ok,extra='')=>`<div style="flex:1"></div><div class="footer"><button class="btn primary lg" data-act="cg-next" ${ok?'':'disabled'}>${label}</button>${extra}</div>`;
 
 const SAMPLE_LIST=['Giao tiếp tiếng Anh cỡ IELTS 7.0','Đọc sách mỗi ngày','Có bằng lái ô tô trong năm nay','Học chơi ghi ta','Chạy 10.000 bước mỗi ngày','Thuyết trình bằng tiếng Anh'];
 const SAMPLE_TYPE={'Giao tiếp tiếng Anh cỡ IELTS 7.0':'Skill','Đọc sách mỗi ngày':'Habit','Có bằng lái ô tô trong năm nay':'Milestone','Học chơi ghi ta':'Skill','Chạy 10.000 bước mỗi ngày':'Habit','Thuyết trình bằng tiếng Anh':'Skill'};
+const TYPE_VI={Habit:'Thói quen',Skill:'Kỹ năng',Milestone:'Cột mốc'};
+const TYPE_DESC={Habit:'hành động lặp lại',Skill:'luyện tập để giỏi lên',Milestone:'hoàn thành một việc lớn'};
+const tl=t=>TYPE_VI[t]||t;
+/* App tự phân loại (đề xuất): mẫu có sẵn, còn lại đoán theo từ khoá */
+const guessType=t=>SAMPLE_TYPE[t]||(/mỗi ngày|hằng ngày|mỗi tuần|bớt|bỏ |thói quen/i.test(t)?'Habit':/bằng|thi |mua|có |hoàn thành|đạt|xong/i.test(t)?'Milestone':'Skill');
+/* Lý do lọc theo 5 tiêu chí: thời gian | tiền bạc | sức khoẻ | sự khả thi | rủi ro (câu chữ đề xuất) */
+const FILTER_WHY={'Giao tiếp tiếng Anh cỡ IELTS 7.0':'Khả thi với lịch hiện tại | ít tốn tiền','Đọc sách mỗi ngày':'Ít tốn thời gian | không tốn tiền','Có bằng lái ô tô trong năm nay':'Khả thi trong 1 năm | rủi ro thấp','Học chơi ghi ta':'Trùng thời gian với mục tiêu tiếng Anh','Chạy 10.000 bước mỗi ngày':'Dễ quá sức nếu mới bắt đầu','Thuyết trình bằng tiếng Anh':'Gần giống mục tiêu IELTS, dễ quá tải'};
+const filterWhy=(t,keep)=>FILTER_WHY[t]||(keep?'Vừa sức về thời gian và sức khoẻ':'Có thể quá tải nếu làm cùng lúc');
+/* Gợi ý con số cần đạt (đề xuất) */
+const TARGET_SUGG={'Giao tiếp tiếng Anh cỡ IELTS 7.0':['Speaking 7.0','Overall 7.0','Nói 2 phút không vấp'],'Đọc sách mỗi ngày':['Đọc 20 trang mỗi ngày','12 cuốn trong năm'],'Có bằng lái ô tô trong năm nay':['Có bằng lái hạng B','Thi đậu lần đầu']};
+const TYPE_SUGG={Habit:['20 phút mỗi ngày','Dưới 1 giờ mỗi ngày'],Skill:['Luyện 30 buổi','Làm được 1 sản phẩm'],Milestone:['Hoàn thành trong năm','Có giấy chứng nhận']};
 const SAMPLE_KEEP=['Giao tiếp tiếng Anh cỡ IELTS 7.0','Đọc sách mỗi ngày','Có bằng lái ô tô trong năm nay'];
 const SAMPLE_D={
   'Giao tiếp tiếng Anh cỡ IELTS 7.0':{target:'IELTS Speaking 7.0',dur:180,reason:'Tự tin phỏng vấn công ty nước ngoài'},
@@ -1552,8 +1573,9 @@ function renderCgFilter(){
   const rec=t=>SAMPLE_KEEP.includes(t)||(!SAMPLE_LIST.includes(t)&&c.list.filter(x=>!SAMPLE_LIST.includes(x)).indexOf(t)<lim);
   return `${statusBar()}<div class="scroll" style="display:flex;flex-direction:column">${backNav()}
     ${askHead(`Tối đa ${lim} mục tiêu thôi`,`Chỉ giữ tối đa ${lim} mục tiêu. Từ đó bạn có thể dành năng lượng của mình tốt hơn để hoàn thành mục tiêu nè.`,'guide')}
+    <p class="hint" style="padding-top:12px">Gợi ý dựa trên 5 tiêu chí: thời gian | tiền bạc | sức khoẻ | sự khả thi | rủi ro.</p>
     <div class="radios">${c.list.map((t,i)=>`<button class="check-row" role="checkbox" aria-checked="${!!c.keep[t]}" data-act="cg-keep" data-i="${i}" ${!c.keep[t]&&n>=lim?'aria-disabled="true"':''}>
-      <span class="box"></span><span class="info"><span>${esc(t)}</span><span class="badge ${rec(t)?'green':'orange'}" style="align-self:flex-start">${rec(t)?'Nên giữ':'Cân nhắc gác lại'}</span></span></button>`).join('')}</div>
+      <span class="box"></span><span class="info"><span>${esc(t)}</span><span class="badge ${rec(t)?'green':'orange'}" style="align-self:flex-start">${rec(t)?'Nên giữ':'Cân nhắc gác lại'}</span><span class="why">${esc(filterWhy(t,rec(t)))}</span></span></button>`).join('')}</div>
     <p class="private">Đã chọn ${n}/${lim} mục tiêu</p>
     ${cgFoot('Chốt danh sách',n>0)}</div>`;
 }
@@ -1562,9 +1584,10 @@ function renderCgMeasure({gi}){
   const t=kept()[gi], d=D(t), ty=S.cg.types[t];
   if(d.dur==null) d.dur=ty==='Habit'?100:null;
   return `${statusBar()}<div class="scroll" style="display:flex;flex-direction:column">${backNav()}
-    ${askHead('Đo kết quả thế nào?','Chọn con số cần đạt và thời gian hoàn thành.','ask')}${goalHead(t)}
-    <div class="field"><label for="cgt">Con số cần đạt</label><input id="cgt" class="inp" data-bind="target" value="${esc(d.target)}" placeholder="Ví dụ: IELTS Speaking 7.0"></div>
-    <p class="sub-h" style="padding-top:20px">Thời gian hoàn thành</p>${ty==='Habit'?'<p class="hint">Mục tiêu Habit nên chọn từ 100 ngày.</p>':''}
+    ${askHead('Đo kết quả thế nào?','Chọn con số cần đạt và thời gian hoàn thành.','ask')}${goalHead(t,true)}
+    <div class="field"><label for="cgt">Con số cần đạt</label><input id="cgt" class="inp" data-bind="target" value="${esc(d.target)}" placeholder="Ví dụ: IELTS Speaking 7.0">
+      <p class="hint" style="padding:8px 0 0">Gợi ý:</p><div class="sugg">${(TARGET_SUGG[t]||TYPE_SUGG[ty]||[]).map(v=>`<button class="chip" data-act="cg-sugg" data-v="${esc(v)}" aria-pressed="${d.target===v}">${esc(v)}</button>`).join('')}</div></div>
+    <p class="sub-h" style="padding-top:20px">Thời gian hoàn thành</p>${ty==='Habit'?'<p class="hint">Mục tiêu Thói quen nên chọn từ 100 ngày.</p>':''}
     <div class="wheel" role="radiogroup" aria-label="Thời gian hoàn thành">${DURS.map(([l,n])=>`<button role="radio" aria-checked="${d.dur===n}" data-act="cg-dur" data-n="${n}">${l}</button>`).join('')}</div>
     ${cgFoot('Tiếp tục',d.target.trim()&&d.dur)}</div>`;
 }
@@ -1611,13 +1634,61 @@ function renderCgTools({title}){
     <div style="padding:12px 20px 0"><button class="btn secondary md" data-act="toast" data-msg="Mở ${tool.name} trong App Store.">Xem ứng dụng</button></div>
     <div style="flex:1"></div><div class="footer"><button class="btn primary lg" data-act="cg-next">Tiếp tục</button>${S.cg.edit?'':'<button class="btn tertiary lg" data-act="cg-next">Bỏ qua</button>'}</div>`;
 }
+/* --- Improve UI: lọc xong, báo thành công --- */
+function renderCgKept(){
+  const n=kept().length;
+  return `${statusBar()}<div class="scroll" style="display:flex;flex-direction:column">
+    <div class="c-stage" style="height:400px">${[70,125,180].map(r=>`<span class="ring" style="width:${r*2}px;height:${r*2}px;top:200px"></span>`).join('')}
+      <span class="peek" style="left:50%;top:140px;transform:translateX(-50%);width:120px;height:120px">${RING.party}</span>
+      <span class="peek" style="left:30px;top:50px;width:56px;height:56px">${RING.sunny}</span><span class="peek" style="right:30px;top:70px;width:48px;height:48px">${RING.wink}</span><span class="peek" style="right:70px;top:300px;width:56px;height:56px">${RING.happy}</span></div>
+    <p style="text-align:center"><span class="badge yellow">${n}/${cgLimit()} mục tiêu</span></p>
+    <h1 class="c-title" style="margin-top:12px">Đã chốt ${n} mục tiêu!</h1>
+    <p class="c-sub">Bước tiếp theo: thiết lập chi tiết cho từng mục tiêu để app xếp lịch và nhắc bạn.</p>
+    <div style="flex:1"></div><div class="footer"><button class="btn primary lg" data-act="cg-setup">Thiết lập chi tiết</button><button class="btn tertiary lg" data-act="cg-later">Để sau</button></div></div>`;
+}
+/* --- Improve UI: danh sách mục tiêu cần thiết lập (Hoàn tất ở góc trên phải) --- */
+const setupDone=t=>!!(S.cg.setupDone&&S.cg.setupDone[t]);
+function renderCgSetup(){
+  const ks=kept(), done=ks.filter(setupDone).length, all=done===ks.length&&ks.length>0, nx=ks.findIndex(t=>!setupDone(t));
+  return `${statusBar()}<div class="scroll" style="display:flex;flex-direction:column">
+    <div class="nav-sub between"><button class="back" data-act="back" aria-label="Quay lại">${ICON.back}</button><button class="btn tertiary sm" data-act="cg-setup-done" ${all?'':'disabled'}>Hoàn tất</button></div>
+    ${askHead('Thiết lập chi tiết mục tiêu','Chọn một mục tiêu để đặt con số cần đạt, thời hạn và lịch.','guide')}
+    ${done?`<div class="setup-prog"><i class="bar" role="progressbar" aria-valuenow="${done}" aria-valuemin="0" aria-valuemax="${ks.length}"><i style="width:${done/ks.length*100}%"></i></i><span>Đã thiết lập ${done}/${ks.length}</span></div>`:''}
+    ${done&&!all?`<div class="hs-msg info setup-msg"><span class="i">${ICON.info}</span><div><b>Tiếp: ${esc(ks[nx])}</b><button class="btn tertiary sm" data-act="cg-setup-go" data-gi="${nx}">Thiết lập tiếp</button></div></div>`:''}
+    <div class="radios">${ks.map((t,i)=>`<button class="row-card" data-act="cg-setup-go" data-gi="${i}"><span class="info"><span class="type-badge type-${S.cg.types[t]}">${tl(S.cg.types[t])}</span><b>${esc(t)}</b>
+      <small style="${setupDone(t)?'color:#1E7A34':''}">${setupDone(t)?'Đã thiết lập':'Chưa thiết lập'}</small></span>${setupDone(t)?`<span class="ok">${ICON.check}</span>`:ICON.caret}</button>`).join('')}</div>
+    <div style="height:32px"></div></div>`;
+}
+/* --- Improve UI: Trang chủ khi chọn Để sau (có mục tiêu, chưa thiết lập chi tiết) --- */
+function renderHomePending(){
+  const c=S.pendingCg, ks=c.list.filter(t=>c.keep[t]), left=ks.filter(t=>!(c.setupDone&&c.setupDone[t])).length;
+  const hero=`<section class="hero single"><div class="streak-block"><p class="t14">Hành trình chưa bắt đầu</p><div class="bignum"><b>0</b><span>ngày</span></div><span class="badge yellow">${c.mode==='fresh'?100:S.score} điểm uy tín</span></div>
+    <div class="mascot">${MASCOT.main}</div><div class="today-card"><div class="row t14"><span>Chưa có lịch</span></div><h3>Thiết lập chi tiết để nhận việc đầu tiên</h3></div></section>`;
+  const msg=`<div class="hs-msg warn"><span class="i">${WARN_I}</span><div><b>${left===ks.length?`${ks.length} mục tiêu chưa thiết lập chi tiết`:`Còn ${left} mục tiêu chưa thiết lập`}</b><p>Thiết lập để bắt đầu chuỗi và nhận nhắc mỗi ngày.</p><button class="btn tertiary sm" data-act="cg-resume">Thiết lập ngay</button></div></div>`;
+  const grid=ks.map(t=>`<button class="pcard" data-act="cg-resume"><strong>0%</strong><span class="t14">${esc(t.length>26?t.slice(0,24)+'…':t)}</span><i class="bar" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><i style="width:0%"></i></i></button>`).join('');
+  return page(`<div class="body">${hero}${msg}<section class="progress-sec"><h2 class="h4">Tiến độ</h2><div class="grid">${grid}</div></section></div>`,
+    `<header class="nav-h1"><h1>Hôm nay của bạn</h1><button class="bell" data-act="bell" aria-label="Thông báo">${ICON.bell}</button></header>`);
+}
+/* --- Improve UI: popup đổi loại (bottom sheet, chọn 1) --- */
+function openTypeSheet(title){
+  let sel=S.cg.types[title];
+  const html=()=>`<span class="handle" aria-hidden="true"></span><h2>Đổi loại mục tiêu</h2><h3>${esc(title)}</h3><div class="radios" role="radiogroup" style="padding:0">${['Habit','Skill','Milestone'].map(k=>`<button class="radio" role="radio" aria-checked="${sel===k}" data-tset="${k}">${TYPE_VI[k]}: ${TYPE_DESC[k]}</button>`).join('')}</div>
+    <div class="sheet-foot"><button class="btn tertiary lg" data-tcancel="1">Huỷ</button><button class="btn primary lg" data-tsave="1">Lưu</button></div>`;
+  openSheet(html());
+  $layer.onclick=e=>{ if(e.target.closest('[data-act="close-sheet"]')||e.target.closest('[data-tcancel]')){ $layer.onclick=null; closeSheet(); return; }
+    const b=e.target.closest('[data-tset]'); if(b){ sel=b.dataset.tset; $layer.querySelectorAll('[data-tset]').forEach(x=>x.setAttribute('aria-checked',x.dataset.tset===sel)); return; }
+    if(e.target.closest('[data-tsave]')){ if(S.cg.types[title]!==sel){ S.cg.types[title]=sel; const d=D(title); d.skills=null; d.phases=null; d.habitTask=''; if(sel==='Habit'&&d.dur==null) d.dur=100; } $layer.onclick=null; closeSheet(); refresh(); } };
+}
+/* quay về danh sách thiết lập sau khi xong 1 mục tiêu */
+function cgBackToSetup(){ const i=stack.map(r=>r.name).lastIndexOf('cgSetup'); if(i<0){ push('cgSetup'); return; } stack.length=i+1; show('pop'); }
+
 /* --- 13A: chọn mục tiêu để xếp lịch --- */
 const schedDone=t=>{const s=S.cg.sched[t];return !!(s&&s.tasks&&s.tasks.every(k=>k.days.length));};
 function renderCgSched(){
   const ks=kept();
   return `${statusBar()}<div class="scroll" style="display:flex;flex-direction:column">${backNav()}
     ${askHead('Xếp lịch cho từng mục tiêu','Mỗi mục tiêu chỉ cần chọn thứ trong tuần. Ngày bắt đầu là hôm nay, giờ nhắc mặc định 07:00, đổi sau cũng được.','guide')}
-    <div class="radios">${ks.map((t,i)=>{const s=S.cg.sched[t];return `<button class="row-card" data-act="cg-plan" data-gi="${i}"><span class="info"><span class="type-badge type-${S.cg.types[t]}">${S.cg.types[t]}</span><b>${esc(t)}</b>
+    <div class="radios">${ks.map((t,i)=>{const s=S.cg.sched[t];return `<button class="row-card" data-act="cg-plan" data-gi="${i}"><span class="info"><span class="type-badge type-${S.cg.types[t]}">${tl(S.cg.types[t])}</span><b>${esc(t)}</b>
       <small style="${schedDone(t)?'color:#1E7A34':''}">${schedDone(t)?`Bắt đầu ${dm(s.start)}, đã xếp ${s.tasks.length} việc`:'Chưa xếp lịch'}</small></span>${ICON.caret}</button>`;}).join('')}</div>
     ${cgFoot('Tiếp tục',ks.every(schedDone))}</div>`;
 }
@@ -1735,15 +1806,15 @@ function cgNext(){
   const c=S.cg, r=current(), n=r.name, p=r.params, ks=kept();
   const perGoal=(gi)=>push('cgMeasure',{gi});
   if(n==='cgList') return cgToFilter();
-  if(n==='cgFilter') return push('cgType');
+  if(n==='cgFilter'){ kept().forEach(t=>{ if(!c.types[t]) c.types[t]=guessType(t); }); c.setup=true; c.setupDone=c.setupDone||{}; return push('cgKept'); }
   if(n==='cgType') return perGoal(0);
   if(n==='cgMeasure') return push('cgWhy',{gi:p.gi});
   if(n==='cgWhy'){ const d=D(ks[p.gi]); d.gv=0; d.guess=guessFor(ks[p.gi],0); push('cgFuture',{gi:p.gi,loading:true}); setTimeout(()=>{ if(current().name==='cgFuture'){ current().params.loading=false; refresh(); } },1100); return; }
   if(n==='cgFuture') return push('cgBreak',{gi:p.gi});
-  if(n==='cgBreak'){ const t=ks[p.gi]; if(TOOLS[t]) return push('cgTools',{title:t,gi:p.gi}); return p.gi+1<ks.length?perGoal(p.gi+1):push('cgSched'); }
-  if(n==='cgTools'){ if(c.edit){ c.edit=null; return back(); } return p.gi+1<ks.length?perGoal(p.gi+1):push('cgSched'); }
+  if(n==='cgBreak'){ const t=ks[p.gi]; if(TOOLS[t]) return push('cgTools',{title:t,gi:p.gi}); if(c.setup) return cgOpenPlan(p.gi); return p.gi+1<ks.length?perGoal(p.gi+1):push('cgSched'); }
+  if(n==='cgTools'){ if(c.edit){ c.edit=null; return back(); } if(c.setup) return cgOpenPlan(p.gi); return p.gi+1<ks.length?perGoal(p.gi+1):push('cgSched'); }
   if(n==='cgSched') return push('cgCal',{view:'week'});
-  if(n==='cgPlan'){ if(c.edit){ cgSaveEdit(); return; } return back(); }
+  if(n==='cgPlan'){ if(c.edit){ cgSaveEdit(); return; } if(c.setup){ c.setupDone[ks[p.gi]]=true; return cgBackToSetup(); } return back(); }
   if(n==='cgTask'){
     const save=()=>back();
     if(!c.notifAsked){ c.notifAsked=true; iosAlert('“BlueChain” muốn gửi thông báo cho bạn','Thông báo có thể gồm cảnh báo, âm thanh và biểu tượng. Có thể đổi trong Cài đặt.','Không cho phép','Cho phép',ok=>{ S.notifAllowed=ok; if(!ok) toast('Thông báo đang tắt. Bật lại trong Cài đặt nhé.'); save(); }); return; }
@@ -2175,6 +2246,8 @@ const ROUTES={
   cgStart:{render:renderCgStart,cls:'complete-view'},
   cgList:{render:renderCgList},
   cgType:{render:renderCgType},
+  cgKept:{render:renderCgKept,cls:'complete-view'},
+  cgSetup:{render:renderCgSetup},
   cgFilter:{render:renderCgFilter},
   cgMeasure:{render:renderCgMeasure},
   cgWhy:{render:renderCgWhy},
@@ -2620,6 +2693,13 @@ $screen.addEventListener('click',e=>{
     case 'cg-add-skill': openAddItem('skill',kept()[p.gi]); break;
     case 'cg-add-phase': openAddItem('phase',kept()[p.gi]); break;
     case 'cg-next': cgNext(); break;
+    case 'cg-setup': push('cgSetup'); break;
+    case 'cg-later': S.pendingCg=S.cg; resetTo([['home']],'fade'); toast('Đã lưu mục tiêu. Thiết lập chi tiết lúc nào cũng được.'); break;
+    case 'cg-resume': S.cg=S.pendingCg; push('cgSetup'); break;
+    case 'cg-setup-go': push('cgMeasure',{gi:Number(t.dataset.gi)}); break;
+    case 'cg-setup-done': push('cgCal',{view:'week'}); break;
+    case 'cg-type-sheet': openTypeSheet(kept()[p.gi]); break;
+    case 'cg-sugg': D(kept()[p.gi]).target=t.dataset.v; refresh(); break;
     case 'cg-plan': cgOpenPlan(Number(t.dataset.gi)); break;
     case 'cg-retry': cgOpenPlan(p.gi); stack.splice(stack.length-2,1); break;
     case 'cg-start-date': openStartDate(kept()[p.gi]); break;
@@ -2629,7 +2709,7 @@ $screen.addEventListener('click',e=>{
     case 'cg-time': openTime(S.cg.sched[kept()[p.gi]].tasks[p.ti],Number(t.dataset.d)); break;
     case 'cg-cal-day': p.sel=Number(t.dataset.d); refresh(); break;
     case 'cg-cal-add': iosAlert('“BlueChain” muốn truy cập Lịch của bạn','BlueChain sẽ tạo sự kiện cho các việc đã xếp lịch.','Không cho phép','OK',ok=>{ toast(ok?`Đã thêm ${schedEvents().length} lịch lặp lại vào ứng dụng Lịch.`:'Chưa thêm vào Lịch. Bạn có thể thêm sau.'); cgApply(); resetTo([['home'],['cgDone']],'push'); }); break;
-    case 'cg-finish': cgApply(); resetTo([['home'],['cgDone']],'push'); break;
+    case 'cg-finish': cgApply(); S.pendingCg=null; resetTo([['home'],['cgDone']],'push'); break;
     case 'cg-home': S.cg=null; home(); break;
     case 'resume': { const g=goalById(t.dataset.goal); g.pausedUntil=null; if(S.taskCount<activeGoals().length&&S.taskCount>1) S.taskCount=activeGoals().length; refresh(); toast(`Tiếp tục ${g.short} từ ngày ${g.day}. Chiến tiếp thôi!`); break; }
     case 'edit-sched': cgOpenEdit(t.dataset.goal,'plan'); break;
@@ -2678,11 +2758,11 @@ function cgPrep(lv){
   if(lv>=1) c.list=[...SAMPLE_LIST];
   if(lv>=2){ c.list.forEach(x=>c.keep[x]=SAMPLE_KEEP.includes(x)); }
   const ks=kept();
-  if(lv>=3) ks.forEach(t=>c.types[t]=SAMPLE_TYPE[t]);
+  if(lv>=3){ ks.forEach(t=>c.types[t]=SAMPLE_TYPE[t]); c.setup=true; c.setupDone={}; }
   if(lv>=4) ks.forEach(t=>Object.assign(D(t),{target:SAMPLE_D[t].target,dur:SAMPLE_D[t].dur}));
   if(lv>=5) ks.forEach(t=>D(t).reason=SAMPLE_D[t].reason);
   if(lv>=6) ks.forEach(t=>{ D(t).guess=guessFor(t,0); aiBreak(t,c.types[t]); });
-  if(lv>=7){ c.notifAsked=true; ks.forEach(t=>{ c.sched[t]={start:new Date(TODAY),tasks:aiTasks(t).map(k=>{ const p=SCHED_PRESET[k.name]||[[0,2,4],'07:00']; return {...k,days:p[0],time:p[1],mode:'same',times:{}}; })}; }); }
+  if(lv>=7){ ks.forEach(t=>c.setupDone[t]=true); c.notifAsked=true; ks.forEach(t=>{ c.sched[t]={start:new Date(TODAY),tasks:aiTasks(t).map(k=>{ const p=SCHED_PRESET[k.name]||[[0,2,4],'07:00']; return {...k,days:p[0],time:p[1],mode:'same',times:{}}; })}; }); }
 }
 const cgGo=(lv,list)=>{ cgPrep(lv); resetTo([['home'],...list],'fade'); };
 const ciBase=(checked)=>{ closeSheet(true); demoScenario(checked); S.draft={goalId:'ielts',kind:'photo',secs:0}; S.qs=null; S.cards={}; };
@@ -2694,13 +2774,17 @@ const FLOWS=[
     {t:'Bắt đầu 10 phút liệt kê',r:'cgStart',go:()=>cgGo(0,[['cgStart']])},
     {t:'Liệt kê mục tiêu',r:'cgList',go:()=>cgGo(1,[['cgList',{}]])},
     {t:'Lọc tối đa 4 mục tiêu',r:'cgFilter',go:()=>cgGo(2,[['cgFilter']])},
-    {t:'Phân loại Habit, Skill, Milestone',r:'cgType',go:()=>cgGo(3,[['cgType']])},
+    {t:'Lọc xong: báo thành công',r:'cgKept',go:()=>cgGo(3,[['cgKept']])},
+    {t:'Chọn Để sau: Trang chủ nhắc thiết lập',r:'home',go:()=>{ cgPrep(3); S.pendingCg=S.cg; resetTo([['home']],'fade'); }},
+    {t:'Danh sách cần thiết lập',r:'cgSetup',go:()=>cgGo(3,[['cgSetup']])},
     {t:'Định lượng và thời hạn',r:'cgMeasure',go:()=>cgGo(3,[['cgMeasure',{gi:0}]])},
     {t:'Động lực',r:'cgWhy',go:()=>cgGo(4,[['cgWhy',{gi:0}]])},
     {t:'Đoán tương lai',r:'cgFuture',go:()=>cgGo(6,[['cgFuture',{gi:0}]])},
     {t:'Chia nhỏ mục tiêu',r:'cgBreak',go:()=>cgGo(6,[['cgBreak',{gi:0}]])},
     {t:'Công cụ hỗ trợ',r:'cgTools',go:()=>cgGo(6,[['cgTools',{title:IELTS,gi:0}]])},
-    {t:'Xếp lịch từng mục tiêu',r:'cgSched',go:()=>cgGo(7,[['cgSched']])},
+    {t:'Xếp lịch mục tiêu',r:'cgPlan',go:()=>{ cgPrep(6); resetTo([['home'],['cgSetup']],'fade'); cgOpenPlan(0); }},
+    {t:'Danh sách đã thiết lập 1/3',r:'cgSetup',go:()=>{ cgPrep(7); const ks=kept(); S.cg.setupDone={[ks[0]]:true}; resetTo([['home'],['cgSetup']],'fade'); }},
+    {t:'Danh sách đã thiết lập 3/3',r:'cgSetup',go:()=>cgGo(7,[['cgSetup']])},
     {t:'Lịch tổng',r:'cgCal',go:()=>cgGo(7,[['cgCal',{view:'week'}]])},
     {t:'Thêm vào Lịch điện thoại',r:'cgPhone',go:()=>cgGo(7,[['cgPhone']])},
     {t:'Tạo mục tiêu thành công',r:'cgDone',go:()=>{ cgPrep(7); cgApply(); resetTo([['home'],['cgDone']],'fade'); }},
