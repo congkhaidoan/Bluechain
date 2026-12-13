@@ -619,7 +619,12 @@ button.type-badge{border:0;display:inline-flex;align-items:center;gap:4px;cursor
 
 @media (max-width:600px){
   .indicator{display:none}
-  .tabbar{padding-bottom:max(16px,env(safe-area-inset-bottom))}
+  /* Trên điện thoại thật: bỏ thanh 9:41 giả, chỉ chừa vùng tai thỏ/Dynamic Island (13/12) */
+  .status{height:max(12px,env(safe-area-inset-top));padding:0}
+  .status .side,.status .gap{display:none}
+  .toast{top:calc(max(12px,env(safe-area-inset-top)) + 8px)}
+  /* Thanh tab cách thanh home / thanh công cụ Safari */
+  .tabbar{padding-bottom:calc(max(12px,env(safe-area-inset-bottom)) + 8px)}
 }
 @media (prefers-reduced-motion:reduce){
   *{transition:none!important;animation:none!important}
