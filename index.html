@@ -2748,7 +2748,7 @@ function demoScenario(checked){
 const LATER=[];
 
 /* Menu demo: 2 LUỒNG CHÍNH (bước đánh số + nút Bước tiếp) và CHỨC NĂNG PHỤ (mẹ > con > nút) */
-let demoPar='f2', demoKid=null, demoLastRoute=null, demoQ='', demoItem=null, demoFromMenu=false;
+let demoPar=null, demoKid=null, demoLastRoute=null, demoQ='', demoItem=null, demoFromMenu=false;
 let demoFlow={f:'f2',i:0};
 const IELTS='Giao tiếp tiếng Anh cỡ IELTS 7.0';
 const SCHED_PRESET={'Phát âm 20 phút':[[0,2,4],'07:00'],'Từ vựng 5 từ':[[0,1,2,3,4,5,6],'20:00'],'Nói theo chủ đề 30 phút':[[1,5],'19:00'],'Đọc 20 trang':[[0,1,2,3,4,5,6],'21:00'],'Tìm hiểu trung tâm đào tạo':[[3,5],'18:00'],'Chuẩn bị giấy tờ hồ sơ':[[6],'09:00']};
@@ -2833,8 +2833,8 @@ function renderDemo(){
   const {name,params}=current();
   const keepY=$demo.scrollTop;
   const routeKey=name+':'+(params.s||'');
-  if(routeKey!==demoLastRoute){ demoLastRoute=routeKey;
-    if(!demoFromMenu){ syncFlow(name); const rg=routeGroup(name,params);
+  if(routeKey!==demoLastRoute){ const firstRender=demoLastRoute===null; demoLastRoute=routeKey;
+    if(!demoFromMenu&&!firstRender){ syncFlow(name); const rg=routeGroup(name,params);
       if(demoFlow&&(name!=='home'||demoFlow)){ demoPar=demoFlow.f; demoKid=null; }
       else if(rg){ demoKid=rg; demoPar=parOf(rg); } } }
   const TG=['fail','mstoday','nempty','four','epoints','ealbum','recapcard','pausedrive','aifail','voice','count'];
@@ -3076,7 +3076,7 @@ $demo.addEventListener('click',e=>{
   if(k==='hm'){ const n=Number(t.dataset.val); demoScenario(false); S.taskCount=3; todayGoals().slice(0,n).forEach(g=>commitCheckin(g.id)); resetTo([['home']]); }
   if(k==='lk'){ const [kind,voice]=t.dataset.val.split(':'); closeSheet(true); S.voice=voice; resetTo([['home'],['lock',{kind,voice}]],'fade'); }
   if(k==='nempty'){ S.notifEmpty=!S.notifEmpty; current().name==='notifs'?refresh():renderDemo(); }
-  if(k==='reset'){ S=initialState(); AU={email:'',pw:'',pw2:'',terms:false,show:false}; closeSheet(true); demoFlow={f:'f2',i:0}; demoPar='f2'; demoKid=null; demoItem=null; resetTo([['home']]); }
+  if(k==='reset'){ S=initialState(); AU={email:'',pw:'',pw2:'',terms:false,show:false}; closeSheet(true); demoFlow={f:'f2',i:0}; demoPar=null; demoKid=null; demoLastRoute=null; demoItem=null; resetTo([['home']]); }
 });
 /* nút bật/tắt không làm rời luồng đang xem */
 const TG_KEEP=['fail','aifail','mstoday','pausedrive','voice','nempty','epoints','ealbum'];
